@@ -95,11 +95,21 @@
          padding: 2px 7px; border-radius: 6px; font-size: 12px; }
   .off.tracked { background: var(--accent); color: var(--bg); }
   .off.elsewhere { background: var(--accent); color: var(--bg); }   /* full price here, under the same item at other stores */   /* no "was" price from the store: measured from the price tracked here */
-  .new { position: absolute; top: 8px; right: 46px; background: var(--accent); color: var(--bg); font-weight: 600;
+  .new { position: absolute; top: 8px; right: 66px; background: var(--accent); color: var(--bg); font-weight: 600;
          padding: 2px 7px; border-radius: 6px; font-size: 11px; }
   .star { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; padding: 0;
           border: 1px solid var(--line); background: var(--card); font-size: 17px; line-height: 1; }
-  .star[aria-pressed="true"] { color: var(--sale); }
+  /* the heart: follows an item and says how much you like it. One heart more and a stronger colour with each tap. */
+  .heart { width: auto; min-width: 32px; padding: 0 7px; border-radius: 16px; font-size: 15px; }
+  .card[data-tier="1"] .heart { background: #1f9d55; border-color: #1f9d55; color: #fff; }
+  .card[data-tier="2"] .heart { background: #e08a00; border-color: #e08a00; color: #fff; }
+  .card[data-tier="3"] .heart { background: #d6247a; border-color: #d6247a; color: #fff; }
+  .card[data-tier="1"] { border-color: #1f9d55; }
+  .card[data-tier="2"] { border-color: #e08a00; box-shadow: 0 0 0 1px #e08a00; }
+  .card[data-tier="3"] { border-color: #d6247a; box-shadow: 0 0 0 2px #d6247a; }
+  .heart.pop { animation: heartpop .25s ease-out; }
+  @keyframes heartpop { 50% { transform: scale(1.35); } }
+  @media (prefers-reduced-motion: reduce) { .heart.pop { animation: none; } }
   .star:disabled { cursor: default; opacity: .75; }
   .org { top: auto; bottom: 6px; width: 26px; height: 26px; font-size: 14px; font-weight: 700; }   /* bottom corner of the text, off the photo */
   .body > :last-child { padding-right: 28px; }                   /* the last line leaves room for it */
@@ -200,6 +210,30 @@
   #chatstatus { color: var(--muted); font-size: 12px; min-height: 16px; }
   #chat details { color: var(--muted); font-size: 12px; margin-top: 4px; }
   dialog .bar { display: flex; gap: 8px; justify-content: space-between; margin-top: 14px; }
+  /* the For you tab (foryou.js): the quiz, the reveal, the budget, and ✕ ("not for me") on its cards */
+  #tastebox { margin: 0 0 14px; }
+  #tastebox[hidden], #tastebox [hidden] { display: none; }
+  #tastebox h2 { font-size: 18px; margin: 6px 0 6px; }
+  #tastebox h3 { font-size: 14px; margin: 18px 0 8px; color: var(--muted); }
+  #tastebox p { margin: 0 0 10px; max-width: 70ch; }
+  .tastehead, .tasterow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+  .tastehead > span:first-child, .tastehead > strong { flex: 1 1 200px; }
+  .pill.go { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .pill.quiet { border-color: transparent; background: none; color: var(--muted); text-decoration: underline; }
+  #tastebox progress { display: block; width: 100%; max-width: 760px; height: 6px; margin: 0 auto 10px; accent-color: var(--accent); }
+  .tastehead:has(+ progress), progress + .duo + .tasterow { max-width: 760px; margin-left: auto; margin-right: auto; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 760px; margin: 0 auto 12px; }
+  .duopic { padding: 0; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--chip); aspect-ratio: 4 / 5; }
+  .duopic:hover, .duopic:focus-visible { border-color: var(--accent); }
+  .duopic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  @media (hover: none) { .keys { display: none; } }             /* no keyboard to speak of */
+  .budget { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
+  .budget label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .budget input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; width: 9ch; }
+  .budget summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
+  .pass { top: 44px; font-size: 13px; color: var(--muted); }    /* under the heart */
+  .card[data-tier="0"] > a { opacity: .3; }
+  .card[data-tier="0"] .pass { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 </style>
 </head>
 <body>
@@ -244,6 +278,7 @@
   </div>
 </header>
 <main>
+  <div id="tastebox" hidden></div>
   <p id="count"></p>
   <div id="changes" hidden></div>
   <div id="brandbox" class="chips" hidden></div>
@@ -324,9 +359,9 @@
   <div class="chips" id="noteslist"></div>
 
   <h2>Followed items</h2>
-  <p>Stars are saved in this browser. A starred item stays on the Followed tab after it stops being listed,
-     with its last known details.</p>
-  <button class="pill" id="copylinks">Copy links of starred items</button>
+  <p>♡ on a card follows it, and tapping again says how much you like it: Like, Love, Must have. Hearts are saved in
+     this browser. A followed item stays on the Followed tab after it stops being listed, with its last known details.</p>
+  <button class="pill" id="copylinks">Copy links of followed items</button>
 
   <h2>Backup</h2>
   <p>Everything on this panel lives in this browser. Save it to a file to keep a copy or to move it to another device.</p>
@@ -347,15 +382,17 @@
   <div class="bar"><span></span><button class="pill" id="closeorganize">Done</button></div>
 </dialog>
 
+<script src="foryou.js"></script>
 <script>
-const TABS = [["wish", "Followed"], ["brands", "From my brands"], ["all", "Everything"]];
+const TABS = [["wish", "Followed"], ["brands", "From my brands"], ["all", "Everything"], ["taste", "For you"]];
 const LETTERS = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
 // Fallback grouping between waist inches and letter sizes, used when you picked only one of the two.
 const WAIST = { XS: [26, 27, 28], S: [29, 30], M: [31, 32, 33], L: [34, 35, 36], XL: [37, 38, 39, 40], XXL: [41, 42, 43] };
 const PAGE = 120, KEY = "listings-prefs";
 let DATA = { items: [], status: [] }, IDS = new Set(), tab = "wish", shown = PAGE;
 // Personal settings, kept in this browser.
-//   follows    starred items (a copy of each, so it still shows after leaving the sale data)
+//   follows    followed items: a copy of each, so it still shows after leaving the sale data, with how much it is
+//              liked (lv: 1 like, 2 love, 3 must-have) and what its photo looks like (tv, for the For you tab)
 //   itemCats   your categories per item id; kept holds the copy of each categorised item
 //   storeCats  your categories per store host
 //   hidden     stores you hid;  muted  brands you hid
@@ -363,6 +400,7 @@ let DATA = { items: [], status: [] }, IDS = new Set(), tab = "wish", shown = PAG
 //   notes      preferences the shopping assistant saved (the API key is stored separately, never in here)
 //   calm       true to hide high-volume stores (see crowd() below)
 //   full       search every in-stock item, not only the sale list (on unless switched off in Settings; see FULL below)
+//   taste      the For you tab's quiz answers, card grades and budget (see foryou.js)
 let prefs;
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -371,7 +409,7 @@ function loadPrefs(text) {
   const p = JSON.parse(text);
   prefs = { follows: p.follows || {}, itemCats: p.itemCats || {}, kept: p.kept || {}, storeCats: p.storeCats || {},
             hidden: p.hidden || {}, muted: p.muted || {}, gender: p.gender || "", notes: p.notes || [], calm: !!p.calm,
-            changes: p.changes || [], brands: p.brands || {}, full: p.full !== false, saleOnly: !!p.saleOnly,
+            changes: p.changes || [], brands: p.brands || {}, full: p.full !== false, saleOnly: !!p.saleOnly, taste: p.taste || null,
             sizes: { tops: [], bottoms: [], shoes: [], ...(p.sizes || {}) } };
 }
 function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {} }
@@ -393,6 +431,8 @@ function daysSince(d) { return Math.floor((Date.now() - new Date(d + "T00:00:00Z
 
 // ---- follows, brands, your categories, sizes
 const isFollowed = i => i.id in prefs.follows;
+const LIKING = ["", "Like", "Love", "Must have"];
+const likingOf = i => i.id in prefs.follows ? prefs.follows[i.id].lv || 1 : 0;   // (followed before hearts had levels: a like)
 const brandKey = b => (b || "").toLowerCase().replace(/\b(wo)?mens\b/g, "").replace(/[^a-z0-9]/g, "");
 const brandOf = i => brandKey(i.brand || i.store_name);     // brand-run stores often leave the brand blank
 // The list (data.json) holds sale items. Everything else in stock is in brands/<n>.json, grouped by brand, and the
@@ -422,15 +462,20 @@ function loadBrands(also = []) {
     .then(list => { if (list) { LOADED.set(n, list.map(fill)); ARRIVED.add(n); } })))
     .then(() => { refreshCopies(); buildCats(); render(); });
 }
-const copyOf = ({ tags, gone, extra, ...copy }) => copy;      // what is kept of a starred or categorised item
-// Starred and categorised items keep a copy so they still show after they stop being listed. While an item is
-// still in the data, refresh its copy, so a later drop-out keeps its latest price and history, not the day it was starred.
+const copyOf = ({ tags, gone, extra, ...copy }) => copy;      // what is kept of a followed or categorised item
+// Followed and categorised items keep a copy so they still show after they stop being listed. While an item is
+// still in the data, refresh its copy, so a later drop-out keeps its latest price and history, not the day it was
+// followed. What the visitor said of it (lv) and what its photo looks like (tv) stay with the copy.
 function refreshCopies() {
   const byId = new Map([...extras(), ...DATA.items].map(i => [i.id, i]));
   let fresh = false;
   for (const map of [prefs.follows, prefs.kept]) for (const [id, old] of Object.entries(map)) {
     const it = byId.get(id);
-    if (it) { if (map === prefs.follows) noteChanges(old, it); map[id] = copyOf(it); fresh = true; }
+    if (it) {
+      if (map === prefs.follows) noteChanges(old, it);
+      map[id] = copyOf(it); fresh = true;
+      for (const k of ["lv", "tv"]) if (old[k] != null) map[id][k] = old[k];
+    }
     // in neither the list nor its brand's file (which did arrive): it has left the shop; say so once
     else if (map === prefs.follows && !old.left && ARRIVED.has(bucket(brandOf(old)))) { old.left = TODAY; change(old, "gone"); fresh = true; }
   }
@@ -467,7 +512,7 @@ function showChanges() {
   clear.onclick = () => { prefs.changes = []; savePrefs(); showChanges(); };
   d.append(ul, clear); box.replaceChildren(d);
 }
-// Everything in the latest data, plus starred or categorised items that have since dropped out of it.
+// Everything in the latest data, plus followed or categorised items that have since dropped out of it.
 function pool() {
   const extra = extras(), have = new Set(extra.map(i => i.id));
   return [...DATA.items, ...extra, ...Object.values({ ...prefs.kept, ...prefs.follows })
@@ -583,6 +628,7 @@ function score(i, brands) {
 const fitsShown = (i, gen) => gen === "k" ? i.g === "k" : gen ? !i.g || i.g === gen : i.g !== "k";
 function inTab(i, key, brands, m = storeMenus()) {
   if (key === "wish") return isFollowed(i);                  // followed items ignore hidden stores
+  if (key === "taste") return TASTE.scores.has(i) && storeShown(i, m);   // what the taste picked (tastePool() in foryou.js)
   if (i.gone) return key === "all" && i.id in prefs.itemCats;   // categorised, but no longer on sale
   if (!storeShown(i, m)) return false;
   if (key === "brands") return brands.has(brandOf(i)) && !isFollowed(i);
@@ -761,7 +807,7 @@ const HOME_CUR = (() => {
   return EURO.has(region) ? "EUR" : { US: "USD", GB: "GBP", JP: "JPY", CA: "CAD", AU: "AUD", KR: "KRW", SE: "SEK", DK: "DKK",
     NO: "NOK", CH: "CHF", NZ: "NZD", HK: "HKD", SG: "SGD", CN: "CNY", TW: "TWD" }[region] || "";
 })();
-// What one tile stands for: a design in all its colours, or on the Followed tab, where you star one colour, the
+// What one tile stands for: a design in all its colours, or on the Followed tab, where you follow one colour, the
 // exact item.
 const tileKey = (i, where = tab) => (where !== "wish" && i.f) || i.m || null;
 function onePerProduct(list, keys, sort) {
@@ -816,6 +862,7 @@ function filtered(items, brands, full = null) {
     if (x == null || y == null) return (x == null) - (y == null);   // nothing to sort on (no price, no markdown): last either way
     return dir * cmp(x, y) || (b.off || 0) - (a.off || 0) || a.title.localeCompare(b.title);
   });
+  if (SORTS[sort].thin) list = tasteThin(list);              // near-identical photos: one near the top, the rest later
   return SORTS[sort].spread && !s ? spread(list) : list;
 }
 // The ranked sorts can put one big store's items in long runs (two screens of a single shop). Show the same order,
@@ -839,6 +886,8 @@ function spread(list, head = 600) {
 // The button beside the menu flips the direction; picking another sort starts it at its own default.
 const HIGH = ["High to low", "Low to high"];
 const SORTS = {
+  // the For you tab's own order (tasteSort() in foryou.js puts it in the menu there): how well an item matches the taste
+  taste: { key: i => TASTE.scores.get(i) ?? null, dir: -1, words: ["Best match first", "Least like you first"], spread: true, thin: true },
   best: { key: (i, brands) => score(i, brands), dir: -1, words: HIGH, spread: true },
   off: { key: i => i.off || 0, dir: -1, words: HIGH },
   store_rel: { key: i => rel(i, "store"), dir: -1, words: ["Most unusual first", "Most routine first"], spread: true },
@@ -852,18 +901,36 @@ const SORTS = {
 let dir = -1;
 function showDir() { $("dir").textContent = (dir < 0 ? "↓ " : "↑ ") + SORTS[$("sort").value].words[dir < 0 ? 0 : 1]; }
 
-function star(i) {
-  const b = el("button", "star"), set = () => {
-    b.textContent = isFollowed(i) ? "★" : "☆"; b.setAttribute("aria-pressed", isFollowed(i));
-    b.title = isFollowed(i) ? "Stop following" : "Follow this item";
+// The heart on a card (c) follows the item and says how much it is liked. The first tap follows it (Like), the second
+// makes it Love, the third Must have, and a fourth lets it go, with an Undo: three taps past, a fourth comes easily.
+// The level stays with the followed item, shows on its card on every tab, and is what the For you tab learns from.
+function heart(i, c) {
+  const b = el("button", "star heart");
+  const set = () => {
+    const lv = likingOf(i);
+    b.textContent = lv ? "♥".repeat(lv) : "♡"; b.setAttribute("aria-pressed", lv > 0);
+    b.title = !lv ? "Follow this item (tap again for Love, again for Must have)"
+      : LIKING[lv] + (lv < 3 ? ": tap again for " + LIKING[lv + 1] : ": tap again to stop following");
+    b.setAttribute("aria-label", lv ? "Following: " + LIKING[lv] : "Follow");
+    c.dataset.tier = lv || (tab === "taste" && tastePassed(i) ? "0" : "");
   };
-  b.setAttribute("aria-label", "Follow"); set();
+  c.showLiking = set;                                        // (✕ on the For you tab changes it too)
+  const put = (copy, quiet) => {                             // copy: the followed item as it should now be kept, or null
+    const came = !(i.id in prefs.follows), went = !copy;
+    if (went) delete prefs.follows[i.id]; else prefs.follows[i.id] = copy;
+    tasteLiked(i);
+    savePrefs();
+    if (came || went) loadBrands();
+    if ((came || went) && (tab === "wish" || tab === "brands") || quiet) render();   // the card joins or leaves the tab
+    else { set(); if (came || went) counts(pool()); }
+  };
   b.onclick = () => {
-    if (i.id in prefs.follows) delete prefs.follows[i.id];
-    else prefs.follows[i.id] = copyOf(i);
-    savePrefs(); loadBrands();
-    if (tab === "wish" || tab === "brands") render(); else { set(); counts(pool()); }
+    const lv = likingOf(i), old = prefs.follows[i.id];
+    if (lv >= 3) { put(null); toast("Stopped following " + i.title, () => put(old, true)); return; }
+    put(lv ? { ...old, lv: lv + 1 } : { ...copyOf(i), lv: 1 });
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
   };
+  set();
   return b;
 }
 
@@ -911,7 +978,7 @@ function toast(text, undo) {
 }
 // The ⋯ menu on a card: categories for this item and for its store, and hiding.
 function organize(i) {
-  const keep = () => {                                       // categorised items keep a copy, like starred ones
+  const keep = () => {                                       // categorised items keep a copy, like followed ones
     if (i.id in prefs.itemCats) prefs.kept[i.id] = copyOf(i); else delete prefs.kept[i.id];
     savePrefs();
   };
@@ -1018,7 +1085,8 @@ function card(i) {
   if (i.back) facts.push("Back in stock since " + shortDay(i.back));
   if (facts.length) b.append(el("div", "meta", facts.join(" · ")));
   if (notes.length) b.append(el("div", "meta", notes.join(" · ")));
-  a.append(b); c.append(a, star(i), orgButton(i));
+  a.append(b); c.append(a, heart(i, c), orgButton(i));
+  if (tab === "taste") c.append(...tasteButtons(i, c));      // ✕, "not for me": the For you tab learns from it as from ♥
   return c;
 }
 
@@ -1111,18 +1179,23 @@ function compare(i) {
 function counts(items, brands = followedBrands(items)) {
   const m = storeMenus();
   for (const btn of $("tabs").children) {
-    btn.lastChild.textContent = tileCount(items.filter(i => inTab(i, btn.dataset.tab, brands, m)), btn.dataset.tab);
+    // (For you has no count: what it lists is worked out when it is opened)
+    btn.lastChild.textContent = btn.dataset.tab === "taste" ? "" : tileCount(items.filter(i => inTab(i, btn.dataset.tab, brands, m)), btn.dataset.tab);
     btn.setAttribute("aria-pressed", btn.dataset.tab === tab);
   }
 }
 // typed: only the search box changed. The tab counts don't depend on it, so they are left as they are.
 function render(typed = false) {
-  const items = pool(), brands = followedBrands(items), list = filtered(items, brands), grid = $("grid");
+  const feed = tasteDraw();                                  // on For you: the quiz and such, or (true) its list
+  const all = pool(), brands = followedBrands(all);
   showChanges(); showBrandBox();
+  if (tab === "taste" && !feed) { if (!typed) counts(all, brands); drawFull(); return; }
+  const items = feed ? tastePool() : all, list = filtered(items, brands), grid = $("grid");
   grid.replaceChildren(...list.slice(0, shown).map(card));
   if (!list.length) grid.replaceChildren(el("div", "empty", tab === "brands" && !brands.size
-    ? "Look up a brand above, or star an item (☆), to see everything from that brand, on sale or not."
-    : tab === "wish" && !items.some(isFollowed) ? "Nothing followed yet. Star an item (☆) to keep track of it."
+    ? "Look up a brand above, or follow an item (♡), to see everything from that brand, on sale or not."
+    : tab === "wish" && !items.some(isFollowed) ? "Nothing followed yet. Tap ♡ on an item to keep track of it."
+    : feed && !items.length ? "Nothing fits yet. Raise the budget, or take the quiz again."
     : HISTORY_SORT[$("sort").value] ? "No tracked price changes match these filters yet. Prices are checked twice a day, so these lists grow over time."
     : "Nothing matches these filters."));
   const hs = HISTORY_SORT[$("sort").value];
@@ -1150,11 +1223,11 @@ function render(typed = false) {
   // phones: the Filters button says how many filters are set
   const set = ["store", "itemcat", "storecat", "gender"].filter(id => $(id).value).length + (picked.size > 0) + ($("minoff").value !== "0") +
               (priceRange().some(v => v != null) ? 1 : 0) +
-              ($("sort").value !== "best" || dir !== -1) + $("mysizes").checked + (tab === "wish" && $("stock").checked) + prefs.saleOnly;
+              ($("sort").value !== (feed ? "taste" : "best") || dir !== -1) + $("mysizes").checked + (tab === "wish" && $("stock").checked) + prefs.saleOnly;
   $("filtersbtn").textContent = "Filters" + (set ? " · " + set : "");
   $("more").hidden = list.length <= shown;
   $("more").textContent = "Show more (" + (list.length - shown) + " left)";
-  if (!typed) counts(items, brands);
+  if (!typed) counts(all, brands);
   $("stock").parentNode.hidden = tab !== "wish";
   LAST = { list, brands };
   drawFull();
@@ -1256,9 +1329,10 @@ function startWorker() {
   catch (e) { FULL.failed = true; return; }
   FULL.worker.onmessage = e => {
     const d = e.data;
-    if (d.failed) { FULL.failed = true; drawFull(); return; }
-    if (d.ready) { FULL.ready = true; FULL.stores = d.stores; FULL.count = d.ready; drawFull(); return; }
-    if (d.all) { FULL.all = d.all.map(unpack); drawFull(); return; }
+    const news = () => tab === "taste" ? tasteNews() : drawFull();   // the For you tab ranks these items too
+    if (d.failed) { FULL.failed = true; news(); return; }
+    if (d.ready) { FULL.ready = true; FULL.stores = d.stores; FULL.count = d.ready; news(); return; }
+    if (d.all) { FULL.all = d.all.map(unpack); news(); return; }
     if (d.seq !== FULL.seq) return;                          // a search since typed over
     Object.assign(FULL, { answered: d.q, total: d.total, gender: d.gender, fixed: d.fixed, hits: d.hits.map(unpack) });
     drawFull();
@@ -1522,7 +1596,7 @@ function setup() {
   REL = relStats();
   for (const [key, label] of TABS) {
     const btn = el("button", null, label); btn.dataset.tab = key; btn.append(el("span", "n", ""));
-    btn.onclick = () => { tab = key; reset(); };
+    btn.onclick = () => { tab = key; tasteSort(); reset(); };
     $("tabs").append(btn);
   }
   buildCats();
@@ -1565,7 +1639,7 @@ function setup() {
   };
   $("loadbackup").onchange = async () => {
     const f = $("loadbackup").files[0], label = $("loadlabel").firstChild;
-    try { loadPrefs(await f.text()); savePrefs(); $("gender").value = prefs.gender; drawSettings(); fillCatMenus(); reset(); label.textContent = "Loaded " + f.name + " "; }
+    try { loadPrefs(await f.text()); savePrefs(); TASTE.stamp = ""; $("gender").value = prefs.gender; drawSettings(); fillCatMenus(); reset(); label.textContent = "Loaded " + f.name + " "; }
     catch (e) { label.textContent = "That file is not a settings backup "; }
     $("loadbackup").value = "";
   };

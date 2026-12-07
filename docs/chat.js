@@ -118,7 +118,7 @@ function brief(i) {
   if (i.sizes && i.sizes.length) o.sizes_in_stock = i.sizes;
   if (i.sz) { o.normalised_sizes = i.sz; if (wantedSizes(i.kind).length) o.in_my_size = sizeOK(i); }
   if (i.g) o.fits = { m: "men", w: "women", k: "kids" }[i.g];
-  if (isFollowed(i)) o.followed = true;
+  if (isFollowed(i)) { o.followed = true; o.liking = LIKING[likingOf(i)].toLowerCase(); }   // like, love or must have
   if (prefs.itemCats[i.id]) o.my_categories = prefs.itemCats[i.id];
   if (i.hist) { o.price_history = i.hist; if (newLow(i)) o.at_lowest_tracked_price = true; if (newHigh(i)) o.at_highest_tracked_price = true; }
   if (i.avail === false) o.sold_out = true;
@@ -189,7 +189,7 @@ const STATUS = { search_site_items: "Looking through the site…", show_items: "
 // What the person has on screen right now, sent with each message (see the system prompt for how it is used).
 function viewText() {
   const pick = id => { const s = $(id); return s.hidden || !s.value ? null : s.selectedOptions[0].text.trim(); };
-  const tabName = { wish: "Followed", brands: "From my brands", all: "Everything" }[tab];
+  const tabName = { wish: "Followed", brands: "From my brands", all: "Everything", taste: "For you (items picked to match the person's taste in clothes)" }[tab];
   const bits = ["tab: " + tabName];
   if ($("q").value.trim()) bits.push("search: \"" + $("q").value.trim() + "\"");
   if (picked.size) bits.push("category: " + pickedNames().join(", "));
@@ -199,7 +199,7 @@ function viewText() {
   if (range.some(v => v != null)) bits.push("price: " + priceWords(range) + " (US dollars)");
   bits.push("sort: " + $("sort").selectedOptions[0].text + " (" + $("dir").textContent.replace(/^[↑↓] /, "") + ")");
   if ($("mysizes").checked) bits.push("only items in my sizes");
-  const shown = filtered(pool(), followedBrands(pool())).length;
+  const shown = filtered(tab === "taste" ? TASTE.members : pool(), followedBrands(pool())).length;
   return "<current_view>" + bits.join("; ") + "; " + shown + " items match.</current_view>";
 }
 
@@ -214,7 +214,7 @@ function profileText() {
       ", the rest unisex or unlabelled. Updated " + DATA.generated + ".",
     "Sizes they buy. Tops and outerwear: " + list(s.tops) + ". Bottoms: " + list(s.bottoms) + ". Shoes, US men's: " + list(s.shoes) + ".",
     "Shows: " + ({ m: "men's and unisex items", w: "women's and unisex items", k: "kids' items" }[prefs.gender] || "men's and women's items (no kids')") + ".",
-    "Followed items (" + followed.length + "): " + (followed.slice(0, 40).map(i => i.title + " at " + i.store_name + (i.price != null ? " (" + i.cur + " " + i.price + ")" : "")).join("; ") || "none") + ".",
+    "Followed items (" + followed.length + "), each with how much they said they like it: " + (followed.slice(0, 40).map(i => i.title + " at " + i.store_name + (i.price != null ? " (" + i.cur + " " + i.price + ")" : "") + " [" + LIKING[likingOf(i)].toLowerCase() + "]").join("; ") || "none") + ".",
     "Brands they follow: " + ([...followedBrands(items).values()].sort().join(", ") || "none") + ".",
     "Their item categories: " + (cats(prefs.itemCats).join(", ") || "none") + ". Their store categories: " + (cats(prefs.storeCats).join(", ") || "none") + ".",
     "Not interested in. Stores: " + (Object.values(prefs.hidden).join(", ") || "none") + ". Brands: " + (Object.values(prefs.muted).join(", ") || "none") + ".",

@@ -15,3 +15,8 @@ docs/everything.json
 
 # (the browser harvest of the guarded stores, also kept on the "data" branch)
 data/harvest/
+
+# (what each clothing photo looks like, made by tools/vectors.py and kept on the "vectors" branch; and the
+# page files the build makes from it)
+data/vectors/
+docs/taste/

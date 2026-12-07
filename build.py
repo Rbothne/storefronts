@@ -31,6 +31,7 @@ import history
 import imagesig
 import listings
 import matching
+import taste
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -980,6 +981,16 @@ def regroup():
     if data["items"]:
         data["items"] = sorted(data["items"] + deals, key=lambda i: (-i["off"], i["store"], i["title"]))
         write_data(path, data)
+    write_taste(data["items"], rates, data.get("generated", ""))
+
+
+def write_taste(listed, rates, generated):
+    """docs/taste/: the "For you" tab's files, for every clothing item that has a photo vector (see taste.py).
+    The vectors come from a job of their own; a build with none on disk writes empty files and the tab says so."""
+    found = taste.write(listed, rates, generated)
+    print(f"for you: {found['m']} men's, {found['w']} women's and {found['um'] + found['uw'] + found['uu']} unlabelled items "
+          f"({found['um']} look men's, {found['uw']} women's) have a photo vector; "
+          f"{found['no_vector']} of {found['wanted']} wanted are still waiting for one")
 
 
 def write_everything(items):
@@ -1340,6 +1351,7 @@ def main():
         "status": status,
         "items": sorted(items.values(), key=lambda i: (-i["off"], i["store"], i["title"])),
     })
+    write_taste(list(items.values()), rates, NOW)
 
     bad = [s["host"] for s in status if not s["ok"]]
     print(f"\n{len(items)} items written. Stores with errors: {', '.join(bad) or 'none'}")
