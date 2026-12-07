@@ -11,8 +11,10 @@ the page downloads when the tab is opened:
   docs/taste/um.bin, uw.bin        items no store labels either way whose photo looks like men's, or
                                    like women's (tools/taste_dept.py fits the line between the two)
   docs/taste/uu.bin                unlabelled items the photo does not settle: listed for both
-  docs/taste/meta.json             how many, and the typical full price of each type and kind of
-                                   clothing (the tab's budget scales one number by these)
+  docs/taste/meta.json             how many, the typical full price of each type and kind of
+                                   clothing (the tab's budget scales one number by these), and the
+                                   lines that read a colour, a pattern and a fabric off a vector
+                                   (tools/taste_tags.py fits them; the assistant's outfits use them)
 
 The page learns a taste from a visitor's answers and ranks items by it, all in the browser
 (docs/foryou.js). Nothing about a visitor leaves their device.
@@ -33,6 +35,7 @@ CACHE = os.path.join(ROOT, "data", "vectors", "vectors.bin")
 OUT = os.path.join(ROOT, "docs", "taste")
 CATALOG_DIR = os.path.join(ROOT, "data", "catalog")
 DEPT = os.path.join(ROOT, "tools", "taste_dept.json")    # which way "women's" lies among the vectors
+TAGS = os.path.join(ROOT, "tools", "taste_tags.json")    # which way "navy", "striped", "corduroy"... lie
 
 VERSION = 1               # of the 64 directions (tools/taste_basis.npy). A new basis makes saved tastes unreadable:
                           # the page then asks for the quiz again, so change it only for a real gain.
@@ -60,6 +63,22 @@ def load_dept():
     except OSError:
         return None
     return line if line.get("v") == VERSION and len(line.get("w", [])) == DIMS else None
+
+
+def load_tags():
+    """The lines that read colour, pattern and fabric off a vector, as the page wants them: for each kind its
+    words, a line and an offset per word, how far a colour or fabric must lead the next to be stated as fact,
+    and the words by which a title says it outright (a title that does is believed over the photo).
+    None when they were fitted for other vectors or not at all."""
+    try:
+        with open(TAGS, encoding="utf-8") as f:
+            fitted = json.load(f)
+    except OSError:
+        return None
+    if fitted.get("v") != VERSION:
+        return None
+    return {name: {k: g[k] for k in ("words", "w", "b", "sure", "said", "loose", "mixed") if k in g} for name, g in fitted.get("groups", {}).items()
+            if all(len(row) == DIMS for row in g.get("w", []))}
 
 
 def dept(it, vec=None, line=None):
@@ -192,9 +211,13 @@ def write(listed, rates, generated=""):
         counts[name] = len(found)
     medians = {t: round(statistics.median(v)) for t, v in prices.items() if len(v) >= 50}
     kinds = {k: round(statistics.median(v)) for k, v in kind_prices.items()}    # for a type too rare to have its own
+    meta = {"v": VERSION, "dims": DIMS, "scale": SCALE, "generated": generated,
+            "counts": {k: counts[k] for k in rows}, "medians": medians, "kinds": kinds}
+    tags = load_tags()
+    if tags:
+        meta["tags"] = tags
     with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
-        json.dump({"v": VERSION, "dims": DIMS, "scale": SCALE, "generated": generated,
-                   "counts": {k: counts[k] for k in rows}, "medians": medians, "kinds": kinds}, f, separators=(",", ":"))
+        json.dump(meta, f, separators=(",", ":"))
     return counts
 
 

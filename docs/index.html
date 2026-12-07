@@ -200,6 +200,18 @@
   .md code { background: var(--chip); padding: 0 4px; border-radius: 4px; }
   .md a { color: var(--accent); }
   .chatitems { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0 0 8px; }
+  /* an outfit in the chat (outfit.js): a card per piece, arrows through its alternatives, a running total */
+  .outfit { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin: 0 0 8px; }
+  .outfithead { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; margin: 0 0 8px; }
+  .outfittotal { color: var(--muted); white-space: nowrap; }
+  .outfittotal.over { color: var(--sale, #b3261e); font-weight: 600; }
+  .outfitgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 8px; }
+  .piece { min-width: 0; }
+  .piece .slot { display: flex; gap: 4px; align-items: center; margin: 0 0 4px; }
+  .piece .slot strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .piece .slot span { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .piece .slot .pill { padding: 0 8px; line-height: 20px; }
+  .outfit .why { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
   #chatstarters, #chatsetup, #chatform { padding: 8px 12px; }
   #chatsetup, #chatform { border-top: 1px solid var(--line); }
   #chatsetup p { margin: 0 0 8px; }
@@ -305,6 +317,7 @@
     <button>What are the best deals in my sizes right now?</button>
     <button>Anything good from the brands I follow?</button>
     <button>Find me black trousers under $200</button>
+    <button>Put together an outfit for a dinner out this weekend</button>
   </div>
   <div id="chatsetup">
     <p><strong>Connect your own Claude API key.</strong> The assistant runs on Anthropic's API, which is billed per use and is
@@ -383,6 +396,7 @@
 </dialog>
 
 <script src="foryou.js"></script>
+<script src="outfit.js"></script>
 <script>
 const TABS = [["wish", "Followed"], ["brands", "From my brands"], ["all", "Everything"], ["taste", "For you"]];
 const LETTERS = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];

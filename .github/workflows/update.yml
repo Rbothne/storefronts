@@ -16,7 +16,7 @@ on:
         default: full
   push:                         # a change to the page republishes it; a change to the stores or the build runs a cycle
     branches: [main]
-    paths: ["docs/**", "build.py", "history.py", "listings.py", "taste.py", "tools/taste_dept.json", "stores.json", ".github/workflows/update.yml"]
+    paths: ["docs/**", "build.py", "history.py", "listings.py", "taste.py", "tools/taste_dept.json", "tools/taste_tags.json", "stores.json", ".github/workflows/update.yml"]
 
 permissions:
   contents: write               # to replace the data branch
