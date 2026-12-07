@@ -1,0 +1,83 @@
+name: Photo vectors for the For you tab
+
+# The "For you" tab ranks clothing by what its photo looks like. tools/vectors.py gives each new photo its
+# vector with an open fashion model, which needs PyTorch: far more than the build's standard library, so it
+# runs here, in a queue of its own, and keeps its result on its own "vectors" branch (one commit, replaced
+# each run, like the harvest). Each build copies that branch into data/vectors/ before it writes the page's
+# files. A run reads at most 6,000 new photos, which is more than a day's new listings; the first fill of
+# the whole catalogue was run by hand on a machine with a graphics card (see the README).
+
+on:
+  schedule:
+    - cron: "23 3 * * *"        # once a day
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "photos to read at most"
+        type: string
+        default: "6000"
+  push:                         # a change to the job itself is tried at once
+    branches: [main]
+    paths: ["tools/vectors.py", "taste.py", ".github/workflows/vectors.yml"]
+
+permissions:
+  contents: write               # to replace the vectors branch
+
+concurrency:
+  group: vectors
+  cancel-in-progress: false
+
+jobs:
+  vectors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The model's weights (about 800 MB) are fetched from Hugging Face once and kept between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: fashion-siglip-v1
+
+      - name: Install the photo model's libraries
+        run: |
+          # both from the CPU index: the copy of torchvision on PyPI is built for a graphics card's torch
+          python -m pip install --quiet torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --quiet open_clip_torch pillow numpy
+
+      - name: Get the catalogue and the vectors so far
+        run: |
+          data="$RUNNER_TEMP/data"
+          mkdir -p "$data" data/vectors "$RUNNER_TEMP/vectors"
+          git fetch --depth=1 origin data
+          git archive FETCH_HEAD data.json catalog | tar -x -C "$data"
+          if git fetch --depth=1 origin vectors; then
+            git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/vectors"
+            cp -r "$RUNNER_TEMP/vectors/vectors/." data/vectors/ 2>/dev/null || true
+          fi
+          ls -l data/vectors
+
+      - name: Read the new photos
+        run: python tools/vectors.py --data "$RUNNER_TEMP/data" --limit "${{ inputs.limit || '6000' }}" --minutes 150
+
+      # Replace the vectors branch with a single commit holding vectors/, the way the build keeps the data branch.
+      - name: Save the vectors
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          test -s data/vectors/vectors.bin
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$out"
+          cp -r data/vectors "$out/vectors"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/vectors.index"
+          git --git-dir="$PWD/.git" --work-tree="$out" add -A .
+          commit=$(git commit-tree "$(git write-tree)" -m "Photo vectors, $(date -u +%Y-%m-%dT%H:%MZ)")
+          git push --force origin "$commit:refs/heads/vectors"

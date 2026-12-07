@@ -16,7 +16,7 @@ on:
         default: full
   push:                         # a change to the page republishes it; a change to the stores or the build runs a cycle
     branches: [main]
-    paths: ["docs/**", "build.py", "history.py", "listings.py", "stores.json", ".github/workflows/update.yml"]
+    paths: ["docs/**", "build.py", "history.py", "listings.py", "taste.py", "tools/taste_dept.json", "stores.json", ".github/workflows/update.yml"]
 
 permissions:
   contents: write               # to replace the data branch
@@ -92,6 +92,14 @@ jobs:
             cp -r "$RUNNER_TEMP/harvest/harvest/." data/harvest/ 2>/dev/null || true
           fi
           ls data/harvest
+          # what each clothing photo looks like, for the "For you" tab, from the vectors' own branch (see
+          # .github/workflows/vectors.yml); missing until that job first saves one, and the tab then says so
+          mkdir -p data/vectors "$RUNNER_TEMP/vectors"
+          if git fetch --depth=1 origin vectors; then
+            git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/vectors"
+            cp -r "$RUNNER_TEMP/vectors/vectors/." data/vectors/ 2>/dev/null || true
+          fi
+          ls -l data/vectors
 
       - name: Fetch stores and build data
         if: env.REBUILD == 'true'
