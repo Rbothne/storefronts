@@ -184,9 +184,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           STARTED=${STARTED:-$(date +%s)}   # if the run failed before noting its start, count the wait from now
-          waiting() {   # how many runs of this workflow are queued behind this one (0 if the question fails)
-            n=$(gh run list --workflow update.yml --limit 30 --json status \
-                  --jq '[.[] | select(.status != "completed" and .status != "in_progress")] | length' 2>/dev/null) || n=0
+          # How many runs of this workflow are queued behind this one (0 if the question fails). Only a run asked
+          # for in the last 45 minutes counts: one that has waited longer than any run takes is not waiting, it is
+          # stuck. During GitHub's Actions outage of 7 December 2026 the next run was accepted and never given a
+          # machine; it stayed "queued" for good (GitHub would not cancel it either), every later run took it for
+          # the one that would carry on, and the updates stopped until someone looked.
+          waiting() {
+            n=$(gh run list --workflow update.yml --limit 30 --json status,createdAt \
+                  --jq '[.[] | select(.status != "completed" and .status != "in_progress"
+                                      and (.createdAt | fromdateiso8601) > (now - 2700))] | length' 2>/dev/null) || n=0
             echo "${n:-0}"
           }
           while [ "$(date +%s)" -lt $(( STARTED + 1200 )) ]; do
